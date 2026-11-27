@@ -1,0 +1,157 @@
+openapi: 3.0.3
+info:
+  title: Admin Inventaris Barang API
+  version: 1.1.0
+  description: REST API untuk manajemen inventaris barang, termasuk fitur mutasi stok.
+servers:
+  - url: http://localhost:8080/api
+    description: Lokal via Docker Compose
+  - url: http://localhost:8000/api
+    description: Lokal via php artisan serve
+paths:
+  /stok-mutasi:
+    post:
+      summary: Catat mutasi stok barang (masuk atau keluar)
+      operationId: catatStokMutasi
+      tags:
+        - Stok Mutasi
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StokMutasiRequest'
+            example:
+              barang_id: 1
+              tipe: keluar
+              jumlah: 2
+              keterangan: Dipakai untuk meeting
+      responses:
+        '201':
+          description: Mutasi stok berhasil dicatat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StokMutasiResponse'
+              example:
+                message: Mutasi stok berhasil dicatat.
+                data:
+                  id: 1
+                  barang_id: 1
+                  tipe: keluar
+                  jumlah: 2
+                  keterangan: Dipakai untuk meeting
+                  created_at: '2026-10-18T03:00:00.000000Z'
+                  updated_at: '2026-10-18T03:00:00.000000Z'
+        '401':
+          description: Autentikasi tidak valid atau token tidak tersedia.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Unauthenticated.
+        '404':
+          description: Barang tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Data yang diminta tidak ditemukan.
+        '422':
+          description: Validasi gagal atau aturan bisnis melanggar (stok tidak boleh negatif).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Validasi gagal. Periksa kembali isian Anda.
+                errors:
+                  jumlah:
+                    - Stok tidak mencukupi untuk keluar sebanyak 2 unit.
+  /stok-mutasi:
+    get:
+      summary: Tampilkan semua mutasi stok
+      operationId: daftarStokMutasi
+      tags:
+        - Stok Mutasi
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar mutasi stok.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StokMutasiResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    StokMutasiRequest:
+      type: object
+      required:
+        - barang_id
+        - tipe
+        - jumlah
+      properties:
+        barang_id:
+          type: integer
+          example: 1
+        tipe:
+          type: string
+          enum: [masuk, keluar]
+          example: keluar
+        jumlah:
+          type: integer
+          minimum: 1
+          example: 2
+        keterangan:
+          type: string
+          example: Dipakai untuk meeting
+    StokMutasiResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        barang_id:
+          type: integer
+          example: 1
+        tipe:
+          type: string
+          enum: [masuk, keluar]
+          example: keluar
+        jumlah:
+          type: integer
+          example: 2
+        keterangan:
+          type: string
+          nullable: true
+          example: Dipakai untuk meeting
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Terjadi kesalahan.
+        errors:
+          type: object
+          nullable: true
