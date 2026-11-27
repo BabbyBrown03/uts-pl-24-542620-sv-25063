@@ -59,18 +59,4 @@ class StokMutasiGagalStokNegatifTest extends TestCase
         // Tidak ada mutasi yang tersimpan karena ditolak.
         $this->assertDatabaseCount('stok_mutas', 0);
     }
-
-    public function test_endpoint_stok_masih_belum_ada_mengembalikan_404_atau_500_sebelum_implementasi(): void
-    {
-        // Test ini berfungsi sebagai indikator bahwa endpoint /api/stok-mutasi
-        // belum diimplementasi. Setelah implementasi, test ini harus diubah
-        // atau diganti dengan test positif.
-        $response = $this->authed('POST', '/api/stok-mutasi', [
-            'barang_id' => 1,
-            'tipe' => 'masuk',
-            'jumlah' => 1,
-        ]);
-
-        $response->assertStatus(404);
-    }
 }
