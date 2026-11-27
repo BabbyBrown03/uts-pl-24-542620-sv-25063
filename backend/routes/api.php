@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BarangController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\StokMutasiController;
 use Illuminate\Support\Facades\Route;
 
 // Endpoint publik: hanya login.
@@ -18,4 +19,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // CRUD barang
     Route::apiResource('barang', BarangController::class);
+
+    // Mutasi stok
+    Route::apiResource('stok-mutasi', StokMutasiController::class)->only(['index', 'store']);
 });
