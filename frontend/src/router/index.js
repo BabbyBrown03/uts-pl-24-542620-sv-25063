@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '@/views/LoginView.vue'
 import DashboardView from '@/views/DashboardView.vue'
+import StokMutasiView from '@/views/StokMutasiView.vue'
 
 const routes = [
   { path: '/', redirect: '/barang' },
@@ -9,6 +10,12 @@ const routes = [
     path: '/barang',
     name: 'barang',
     component: DashboardView,
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/stok-mutasi',
+    name: 'stok-mutasi',
+    component: StokMutasiView,
     meta: { requiresAuth: true },
   },
   { path: '/:pathMatch(.*)*', redirect: '/barang' },
