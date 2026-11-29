@@ -3,14 +3,15 @@
     <header class="topbar">
       <h1>Mutasi Stok Barang</h1>
       <div class="row">
-        <a class="btn" :href="$route('dashboard')">← Kembali ke Dashboard</a>
+        <router-link :to="{ name: 'barang' }" class="btn btn-secondary">← Kembali ke Dashboard</router-link>
+        <button class="btn" type="button" @click="focusForm">+ Tambah Mutasi</button>
       </div>
     </header>
 
     <div v-if="flash.success" class="alert alert-success">{{ flash.success }}</div>
     <div v-if="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
 
-    <div class="card mt-4">
+    <div ref="formCard" class="card mt-4">
       <h2>Catat Mutasi Stok</h2>
 
       <div v-if="loading" class="text-muted">Memuat data barang...</div>
@@ -28,7 +29,7 @@
 
         <div class="field">
           <label for="tipe">Tipe Mutasi</label>
-          <select id="tipe" v-model="form.tipe" required @change="tipeChanged">
+          <select id="tipe" v-model="form.tipe" required>
             <option value="masuk">Masuk</option>
             <option value="keluar">Keluar</option>
           </select>
@@ -56,11 +57,9 @@
 
       <div v-if="mutasiLoading" class="text-muted">Memuat riwayat...</div>
 
-      <table v-else-if="mutasi.length === 0" class="mt-4">
-        <tbody>
-          <tr><td class="text-muted">Belum ada data mutasi stok.</td></tr>
-        </tbody>
-      </table>
+      <p v-else-if="mutasi.length === 0" class="text-muted mt-4">
+        Belum ada data mutasi stok. Catat mutasi pertama melalui form di atas.
+      </p>
 
       <table v-else class="mt-4">
         <thead>
@@ -93,7 +92,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import api from '@/services/api'
 
 const form = reactive({ barang_id: '', tipe: 'masuk', jumlah: 1, keterangan: '' })
@@ -104,17 +103,24 @@ const mutasiLoading = ref(true)
 const saving = ref(false)
 const errorMessage = ref('')
 const flash = reactive({ success: '' })
-const selectedBarang = ref(null)
+const formCard = ref(null)
 
-async function loadBarang() {
-  loading.value = true
+// Dihitung ulang otomatis saat barang dipilih atau daftar barang selesai dimuat,
+// sehingga tidak bergantung pada urutan request.
+const selectedBarang = computed(() => {
+  if (!form.barang_id) return null
+  return daftarBarang.value.find((b) => String(b.id) === String(form.barang_id)) || null
+})
+
+async function loadBarang(showSpinner = true) {
+  if (showSpinner) loading.value = true
   try {
     const { data } = await api.get('/barang')
     daftarBarang.value = data.data
   } catch {
     errorMessage.value = 'Gagal memuat daftar barang.'
   } finally {
-    loading.value = false
+    if (showSpinner) loading.value = false
   }
 }
 
@@ -130,10 +136,9 @@ async function loadMutasi() {
   }
 }
 
-function tipeChanged() {
-  if (form.barang_id) {
-    selectedBarang.value = daftarBarang.value.find(b => b.id === parseInt(form.barang_id))
-  }
+function focusForm() {
+  formCard.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document.getElementById('barang_id')?.focus()
 }
 
 async function handleSubmit() {
@@ -150,24 +155,20 @@ async function handleSubmit() {
     flash.success = `Mutasi stok ${form.tipe} sebanyak ${form.jumlah} unit berhasil dicatat.`
     form.jumlah = 1
     form.keterangan = ''
-    await loadBarang()
+    await loadBarang(false)
     await loadMutasi()
   } catch (e) {
-    if (e.response?.status === 422) {
-      errorMessage.value = Object.values(e.response.data.errors || {}).flat().join('. ')
+    const errors = e.response?.data?.errors
+    if (errors && Object.keys(errors).length > 0) {
+      errorMessage.value = Object.values(errors).flat().join('. ')
     } else {
-      errorMessage.value = 'Gagal mencatat mutasi stok.'
+      errorMessage.value =
+        e.response?.data?.message || 'Gagal mencatat mutasi stok. Periksa koneksi ke server.'
     }
   } finally {
     saving.value = false
   }
 }
-
-watch(form, () => {
-  if (form.barang_id) {
-    selectedBarang.value = daftarBarang.value.find(b => b.id === parseInt(form.barang_id))
-  }
-}, { deep: true })
 
 onMounted(() => {
   loadBarang()

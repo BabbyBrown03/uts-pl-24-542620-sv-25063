@@ -8,6 +8,7 @@ use App\Models\StokMutasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class StokMutasiController extends Controller
 {
@@ -28,13 +29,9 @@ class StokMutasiController extends Controller
                     'jumlah_diminta' => $validated['jumlah'],
                 ]);
 
-                throw new \Illuminate\Validation\ValidationException(
-                    \Illuminate\Support\Facades\Validator::make(
-                        $validated,
-                        ['jumlah' => 'required'],
-                        ['jumlah' => 'Stok tidak mencukupi untuk keluar sebanyak '.$validated['jumlah'].' unit.']
-                    )
-                );
+                throw ValidationException::withMessages([
+                    'jumlah' => 'Stok tidak mencukupi untuk keluar sebanyak '.$validated['jumlah'].' unit.',
+                ]);
             }
 
             if ($validated['tipe'] === 'masuk') {

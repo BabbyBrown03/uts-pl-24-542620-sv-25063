@@ -10,6 +10,11 @@ class StokMutasi extends Model
 {
     use HasFactory;
 
+    /**
+     * Nama tabel mengikuti migration (bukan pluralisasi otomatis "stok_mutasis").
+     */
+    protected $table = 'stok_mutas';
+
     protected $fillable = [
         'barang_id',
         'tipe',
