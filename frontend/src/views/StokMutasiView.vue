@@ -93,7 +93,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import api from '@/services/api'
 
 const form = reactive({ barang_id: '', tipe: 'masuk', jumlah: 1, keterangan: '' })
