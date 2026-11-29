@@ -14,7 +14,10 @@
     <div class="card">
       <div class="row between">
         <h2>Daftar Barang</h2>
-        <button class="btn" @click="openCreate">+ Tambah Barang</button>
+        <div class="row">
+          <button class="btn" @click="openCreate">+ Tambah Barang</button>
+          <button class="btn btn-secondary" @click="goMutasi">Lihat Mutasi Stok</button>
+        </div>
       </div>
 
       <div v-if="loading" class="text-muted mt-4">Memuat data...</div>
@@ -310,6 +313,10 @@ async function handleLogout() {
   localStorage.removeItem('token')
   localStorage.removeItem('user')
   router.push({ name: 'login' })
+}
+
+function goMutasi() {
+  router.push({ name: 'stok-mutasi' })
 }
 
 onMounted(loadItems)
