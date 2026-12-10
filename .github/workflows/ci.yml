@@ -199,13 +199,24 @@ jobs:
             DB_PASSWORD="$(openssl rand -hex 16)"
           fi
 
+          # Password admin & Grafana wajib diisi (docker-compose memakai `:?`).
+          # Dibuat acak untuk runner ini saja dan tidak pernah disimpan di repo.
+          ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 24)"
           {
             echo "APP_KEY=${APP_KEY}"
             echo "DB_PASSWORD=${DB_PASSWORD}"
             echo "DB_ROOT_PASSWORD=$(openssl rand -hex 16)"
             echo "DB_USERNAME=inventaris"
             echo "DB_DATABASE=inventaris"
+            echo "ADMIN_EMAIL=admin@inventaris.test"
+            echo "ADMIN_PASSWORD=${ADMIN_PASSWORD}"
+            echo "GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}"
           } >> .env
+
+          # Diteruskan ke step berikutnya agar login memakai password yang sama.
+          echo "ADMIN_EMAIL=admin@inventaris.test" >> "$GITHUB_ENV"
+          echo "ADMIN_PASSWORD=${ADMIN_PASSWORD}" >> "$GITHUB_ENV"
 
           # Verifikasi .env benar-benar terbaca oleh Docker Compose.
           # Divalidasi di sini supaya error tidak muncul sebagai pesan
@@ -237,7 +248,7 @@ jobs:
             if curl -fsS -X POST "$API/login" \
               -H 'Content-Type: application/json' \
               -H 'Accept: application/json' \
-              -d '{"email":"admin@inventaris.test","password":"password123"}' \
+              -d "{\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${ADMIN_PASSWORD}\"}" \
               -o /tmp/login.json; then break; fi
             sleep 5
           done

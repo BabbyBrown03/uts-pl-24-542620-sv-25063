@@ -2,13 +2,15 @@
   "info": {
     "_postman_id": "b7c1e2a4-3f5d-4a6b-9c8e-1d2f3a4b5c6d",
     "name": "Admin Inventaris Barang API",
-    "description": "REST API Admin Inventaris Barang (Laravel + Sanctum).\n\nURUTAN PENGGUNAAN:\n1. Buka tab Environments, pilih \"Lokal - php artisan serve\" atau \"Docker Compose\".\n2. Jalankan request \"1. Login\" terlebih dahulu. Token otomatis tersimpan di variabel {{token}}.\n3. Jalankan request CRUD barang.\n4. Jalankan \"8. Logout\" di akhir.\n\nVariabel: {{base_url}} dan {{token}}.",
+    "description": "REST API Admin Inventaris Barang (Laravel + Sanctum).\n\nURUTAN PENGGUNAAN:\n1. Buka tab Environments, pilih \"Lokal - php artisan serve\" atau \"Docker Compose\".\n2. Isi variabel {{admin_password}} dengan nilai ADMIN_PASSWORD dari file .env\n   (tidak ada password default di repository).\n3. Jalankan request \"1. Login\" terlebih dahulu. Token otomatis tersimpan di variabel {{token}}.\n4. Jalankan request CRUD barang.\n5. Jalankan \"8. Logout\" di akhir.\n\nVariabel: {{base_url}}, {{admin_email}}, {{admin_password}}, dan {{token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "base_url", "value": "http://localhost:8000/api", "type": "string" },
     { "key": "token", "value": "", "type": "string" },
-    { "key": "barang_id", "value": "1", "type": "string" }
+    { "key": "barang_id", "value": "1", "type": "string" },
+    { "key": "admin_email", "value": "admin@inventaris.test", "type": "string" },
+    { "key": "admin_password", "value": "", "type": "string" }
   ],
   "auth": {
     "type": "bearer",
@@ -41,7 +43,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@inventaris.test\",\n  \"password\": \"password123\"\n}"
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/login",

@@ -1,5 +1,5 @@
 # ---------- Tahap 1: install dependency PHP ----------
-# Versi image dasar eksplisit (bukan latest).
+# Versi image dasar dikunci persis (bukan "latest").
 FROM composer:2.8.8 AS vendor
 
 WORKDIR /app
@@ -16,33 +16,34 @@ RUN composer install \
     --prefer-dist
 
 # ---------- Tahap 2: runtime FrankenPHP ----------
-# Versi eksplisit: 1 (versi utama FrankenPHP) + php8.3 + bookworm.
-FROM dunglas/frankenphp:1-php8.3-bookworm
+# Versi dikunci PERSIS: FrankenPHP 1.14.1, PHP 8.3, varian alpine (image kecil).
+# Tag "1-php8.3" sebelumnya bergerak mengikuti rilis baru.
+FROM dunglas/frankenphp:1.14.1-php8.3-alpine
 
 WORKDIR /app
 
 # Hanya extension yang benar-benar dipakai aplikasi.
-# pdo_mysql  -> koneksi ke database MySQL
-# opcache    -> cache opcode PHP
-# intl       -> formatasi lokal/tanggal
-# zip        -> butuh oleh composer/artisan
-RUN install-php-extensions pdo_mysql opcache intl zip
+# pdo_mysql -> MySQL, opcache -> opcode cache, intl -> format lokal, zip -> artisan.
+# curl dipakai healthcheck docker-compose (image alpine tidak membawanya).
+RUN install-php-extensions pdo_mysql opcache intl zip \
+    && apk add --no-cache curl
 
 # Dependensi aplikasi hasil tahap 1.
 # .env tidak pernah ikut karena .dockerignore mengecualikannya.
-COPY --from=vendor /app/vendor ./vendor
+COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
 
-# Kode aplikasi.
-COPY . .
+# Kode aplikasi + konfigurasi, semuanya milik www-data sejak awal.
+COPY --chown=www-data:www-data . .
+COPY --chown=www-data:www-data Caddyfile /etc/caddy/Caddyfile
+COPY --chown=www-data:www-data docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-# Konfigurasi FrankenPHP: menyajikan folder public Laravel sebagai aplikasi PHP.
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-
+# Perbaikan kepemilikan (BUKAN menghapus USER):
+# - /app            -> entrypoint menulis /app/.env dan storage
+# - /config, /data  -> direktori kerja Caddy/FrankenPHP
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p storage/framework/cache/data storage/framework/sessions \
                 storage/framework/views storage/logs bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data /app /config /data
 
 ENV APP_ENV=production \
     APP_DEBUG=false \
@@ -51,6 +52,10 @@ ENV APP_ENV=production \
     SESSION_DRIVER=file \
     QUEUE_CONNECTION=sync \
     FRANKENPHP_CONFIG=/etc/caddy/Caddyfile
+
+# Container berjalan sebagai pengguna tanpa hak root.
+# Port 8000 > 1024 sehingga tidak butuh CAP_NET_BIND_SERVICE.
+USER www-data
 
 EXPOSE 8000
 

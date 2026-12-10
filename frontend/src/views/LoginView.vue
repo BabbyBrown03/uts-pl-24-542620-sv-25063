@@ -23,7 +23,7 @@
           id="password"
           v-model="form.password"
           type="password"
-          placeholder="password123"
+          autocomplete="current-password"
           required
         />
       </div>
@@ -32,8 +32,9 @@
         {{ loading ? 'Memproses...' : 'Login' }}
       </button>
 
-      <p class="text-muted mt-4">
-        Akun uji dari seeder: <strong>{{ adminEmail }}</strong> / password123
+      <p v-if="isDev" class="text-muted mt-4">
+        Akun uji dari seeder: <strong>{{ adminEmail }}</strong> (password: lihat
+        <code>ADMIN_PASSWORD</code> pada file <code>.env</code>)
       </p>
     </form>
   </div>
@@ -46,6 +47,8 @@ import api from '@/services/api'
 
 const router = useRouter()
 const adminEmail = import.meta.env.VITE_ADMIN_EMAIL || 'admin@inventaris.test'
+// Petunjuk akun demo hanya muncul saat `npm run dev`, tidak di build produksi.
+const isDev = import.meta.env.DEV
 
 const form = reactive({ email: '', password: '' })
 const loading = ref(false)

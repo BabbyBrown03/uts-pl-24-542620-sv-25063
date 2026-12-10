@@ -1,5 +1,5 @@
 # ---------- Stage 1: instal dependency PHP ----------
-# Versi image dasar eksplisit (bukan latest).
+# Versi image dasar dikunci persis (bukan latest).
 FROM composer:2.8.8 AS vendor
 
 WORKDIR /app
@@ -15,31 +15,29 @@ RUN composer install \
     --no-scripts \
     --prefer-dist
 
-# ---------- Stage 2: runtime ----------
-FROM php:8.3-fpm-bookworm
+# ---------- Stage 2: runtime PHP-FPM ----------
+# Alternatif php-fpm (docker-compose memakai Dockerfile.frankenphp).
+# Versi dikunci persis + varian alpine (image kecil).
+FROM php:8.3.27-fpm-alpine3.22
 
-# Ekstensi dibutuhkan Laravel + koneksi MySQL + FrankenPHP.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        libzip-dev libicu-dev libssl-dev libcurl4-openssl-dev unzip curl git ca-certificates \
-    && docker-php-ext-install pdo_mysql zip intl \
-    && apt-get install -y --no-install-recommends \
-        libonig-dev libbrotli-dev libzstd-dev libargon2-dev libeditreadline-dev \
-    && pecl install redis \
-    && docker-php-ext-enable redis \
-    && rm -rf /var/lib/apt/lists/*
+# Ekstensi yang dipakai aplikasi + curl untuk healthcheck.
+RUN apk add --no-cache curl libzip-dev icu-dev oniguruma-dev \
+    && docker-php-ext-install pdo_mysql opcache intl zip \
+    && rm -rf /var/cache/apk/*
 
 WORKDIR /var/www/html
 
 # Salin dependency hasil stage 1. File .env tidak pernah disalin ke image.
-COPY --from=vendor /app/vendor ./vendor
+COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
 
 # Salin kode aplikasi.
-COPY . .
+COPY --chown=www-data:www-data . .
 
-RUN php artisan config:clear || true \
-    && php artisan route:clear || true \
-    && chown -R www-data:www-data storage bootstrap/cache
+# Kepemilikan folder ditetapkan lewat --chown di atas; RUN ini hanya
+# memastikan direktori runtime ada dan dapat ditulis www-data.
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
+             storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data /var/www/html
 
 # Nilai default. Kredensial asli SELALU berasal dari docker-compose / env,
 # bukan dari Dockerfile.
@@ -50,6 +48,9 @@ ENV APP_ENV=production \
     SESSION_DRIVER=file \
     QUEUE_CONNECTION=sync
 
-EXPOSE 8000
+# Container berjalan sebagai pengguna tanpa hak root.
+USER www-data
+
+EXPOSE 9000
 
 CMD ["php-fpm", "-F"]

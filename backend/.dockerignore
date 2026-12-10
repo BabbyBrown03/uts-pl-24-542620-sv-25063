@@ -1,7 +1,8 @@
 # Environment & kredensial (JANGAN pernah masuk image)
 .env
 .env.*
-!.env.example
+# File contoh tidak diperlukan saat runtime.
+.env.example
 
 # Dependencies di-build ulang di dalam image
 /vendor
@@ -20,6 +21,10 @@
 .phpunit.result.cache
 .php-cs-fixer.cache
 /tests
+/phpunit.xml
+/phpunit.xml.dist
+**/*.test.php
+**/*Test.php
 /.github
 /postman
 
@@ -29,6 +34,7 @@
 .git
 .gitignore
 Dockerfile
+Dockerfile.frankenphp
 .dockerignore
 Thumbs.db
 .DS_Store

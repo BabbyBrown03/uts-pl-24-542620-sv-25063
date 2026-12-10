@@ -140,15 +140,22 @@ Setelah selesai:
 |---|---|
 | Aplikasi Vue.js (frontend) | <http://localhost:8080> |
 | REST API Laravel | <http://localhost:8080/api> (lewat proxy Nginx) |
-| REST API langsung | <http://localhost:8000/api> |
-| MySQL | `localhost:3307` |
+| Grafana | <http://localhost:3000> |
+| Prometheus | <http://localhost:9090> |
+
+Backend dan MySQL **tidak** dipublikasikan ke host: keduanya hanya bisa
+diakses dari jaringan internal Docker Compose. Untuk debugging gunakan
+`docker compose exec backend ...` / `docker compose exec mysql ...`.
 
 Akun admin (dari seeder):
 
 ```
-Email    : admin@inventaris.test
-Password : password123
+Email    : nilai ADMIN_EMAIL pada file .env
+Password : nilai ADMIN_PASSWORD pada file .env
 ```
+
+Tidak ada password default di repository. Pada `APP_ENV=production`,
+seeder menolak berjalan bila `ADMIN_PASSWORD` kosong.
 
 Menghentikan sistem:
 
@@ -223,8 +230,9 @@ php artisan migrate:status       # status migration
 
 Seeder membuat:
 
-- Akun admin `admin@inventaris.test` / `password123` (password di-hash dengan
-  `Hash::make`, **tidak pernah plaintext**).
+- Akun admin dari `ADMIN_EMAIL` / `ADMIN_PASSWORD` pada `.env` (password
+  di-hash dengan `Hash::make`, **tidak pernah plaintext**). Tidak ada password
+  default yang tertulis di repository.
 - 8 data barang contoh.
 
 Seeder bersifat *idempotent* (`updateOrCreate`), sehingga aman dijalankan ulang
@@ -269,7 +277,7 @@ Content-Type: application/json
 
 {
   "email": "admin@inventaris.test",
-  "password": "password123"
+  "password": "<ADMIN_PASSWORD dari file .env>"
 }
 ```
 
@@ -404,8 +412,12 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 |---|---|---|
 | `APP_KEY` | `base64:...` (dari `php artisan key:generate --show`) | `deploy-smoke` |
 | `DB_PASSWORD` | password database MySQL | `deploy-smoke` |
+| `ADMIN_PASSWORD` | password akun admin (opsional; workflow membuat acak bila kosong) | `deploy-smoke` |
+| `GRAFANA_ADMIN_PASSWORD` | password admin Grafana (opsional; workflow membuat acak bila kosong) | `deploy-smoke` |
 
-Nama secret harus persis `APP_KEY` dan `DB_PASSWORD` (huruf besar, tanpa spasi).
+Nama secret harus persis seperti tabel (huruf besar, tanpa spasi). `ADMIN_PASSWORD`
+dan `GRAFANA_ADMIN_PASSWORD` **wajib** punya nilai saat `docker compose` dijalankan
+(pakai `:?`), jadi workflow membuat nilai acak per-run bila secret belum diisi.
 
 > `GITHUB_TOKEN` tidak perlu dibuat manual; otomatis tersedia.
 
@@ -456,8 +468,8 @@ dari environment variable yang disuplai Docker Compose.
 
 `frontend/Dockerfile` memakai **multi-stage build**:
 
-1. **Tahap build** — `node:22.12-alpine`, menjalankan `npm ci` lalu `npm run build`.
-2. **Tahap serve** — `nginx:1.27-alpine`, hanya menyalin folder `dist`.
+1. **Tahap build** — `node:22.12.0-alpine3.21`, menjalankan `npm ci` lalu `npm run build`.
+2. **Tahap serve** — `nginxinc/nginx-unprivileged:1.31.7-alpine3.24`, hanya menyalin folder `dist` dan berjalan sebagai user `nginx` (non-root) di port 8080.
 
 Image akhir **tidak memuat `node_modules`**, karena yang disalin hanya
 `/app/dist` ke `/usr/share/nginx/html`. Kedua tahap memakai versi image eksplisit.
@@ -466,13 +478,19 @@ Image akhir **tidak memuat `node_modules`**, karena yang disalin hanya
 
 ## 10. Docker Compose
 
-`docker-compose.yml` di root repository menjalankan tiga service:
+`docker-compose.yml` di root repository menjalankan tiga service aplikasi
+(ditambah empat service monitoring). Hanya port yang benar-benar perlu yang
+dipublikasikan, dan semuanya diikat ke `127.0.0.1` agar tidak terbuka ke LAN.
 
 | Service | Image | Port host | Fungsi |
 |---|---|---|---|
-| `mysql` | `mysql:8.4` | 3307 | Database, named volume `inventaris-dbdata` |
-| `backend` | build `./backend` | 8000 | REST API Laravel (FrankenPHP) |
-| `frontend` | build `./frontend` | 8080 | Nginx menyajikan Vue.js + proxy `/api` |
+| `mysql` | `mysql:8.4.13` | — (internal) | Database, named volume `inventaris-dbdata` |
+| `backend` | build `./backend` | — (internal) | REST API Laravel (FrankenPHP), hanya lewat proxy Nginx |
+| `frontend` | build `./frontend` | `127.0.0.1:8080` | Nginx menyajikan Vue.js + proxy `/api` |
+| `prometheus` | `prom/prometheus:v2.53.0` | `127.0.0.1:9090` | Metrik & alarm (demo monitoring) |
+| `grafana` | `grafana/grafana:11.0.0` | `127.0.0.1:3000` | Dashboard (perlu login) |
+| `cadvisor` | `ghcr.io/google/cadvisor:0.55.1` | — (internal) | Metrik container |
+| `node-exporter` | `prom/node-exporter:v1.8.0` | — (internal) | Metrik host |
 
 **Cara container saling terhubung:**
 
@@ -616,6 +634,14 @@ Silakan lampirkan screenshot berikut pada laporan PDF.
 - [ ] Login & CRUD berhasil dari browser
 - [ ] `docker compose logs backend` menunjukkan FrankenPHP melayani request
 - [ ] Bukti persistensi: `docker compose down` → `up -d --build` → data masih ada
+
+### Keamanan (P12)
+- [ ] `docker compose exec backend whoami` → `www-data`
+- [ ] `docker compose exec frontend whoami` → `nginx`
+- [ ] `docker compose ps` → hanya port `127.0.0.1:8080`, `:3000`, `:9090`
+- [ ] Ringkasan Trivy filesystem & image (CRITICAL/HIGH, `ignore-unfixed`)
+- [ ] Compose sebelum vs sesudah (jumlah `ports:` berkurang)
+- [ ] Detail lengkap ada di `SECURITY_AUDIT.md`
 
 ---
 

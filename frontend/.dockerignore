@@ -7,7 +7,16 @@ dist-ssr
 # Environment & kredensial (JANGAN masuk image)
 .env
 .env.*
-!.env.example
+# File contoh tidak diperlukan saat build.
+.env.example
+
+# File pengujian & alat bantu (tidak ikut ke image)
+coverage
+**/*.test.*
+**/*.spec.*
+**/__tests__
+**/__mocks__
+scripts
 
 # Logs
 npm-debug.log*
@@ -22,6 +31,8 @@ logs
 .DS_Store
 Thumbs.db
 
-# Git
+# Git & Docker
 .git
 .gitignore
+Dockerfile
+.dockerignore

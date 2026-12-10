@@ -1,6 +1,6 @@
 # ---------- Tahap 1: build Vue.js dengan Node.js ----------
-# Versi image dasar eksplisit (bukan latest).
-FROM node:22.12-alpine AS build
+# Versi image dasar dikunci persis (bukan "latest" / "22-alpine").
+FROM node:22.12.0-alpine3.21 AS build
 
 WORKDIR /app
 
@@ -19,13 +19,25 @@ ENV VITE_ADMIN_EMAIL=${VITE_ADMIN_EMAIL}
 
 RUN npm run build
 
-# ---------- Tahap 2: sajikan hasil build dengan Nginx ----------
-FROM nginx:1.27-alpine
+# ---------- Tahap 2: sajikan hasil build dengan Nginx non-root ----------
+# Varian "unprivileged": berjalan sebagai UID 101 (nginx) dan listen di 8080,
+# sehingga container tidak perlu root hanya untuk mengikat port 80.
+# Versi dikunci persis.
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24
+
+# Patch paket OS yang sudah tersedia perbaikannya (Trivy: HIGH/CRITICAL).
+# Tanpa langkah ini, tag dasar yang dikunci masih membawa paket Alpine lama.
+# Setelah upgrade, container kembali berjalan sebagai nginx (non-root).
+USER root
+RUN apk upgrade --no-cache
 
 # Image final TIDAK berisi node_modules (hanya file statis hasil build).
-COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Kepemilikan file diserahkan ke user nginx lewat COPY --chown.
+COPY --chown=nginx:nginx --from=build /app/dist /usr/share/nginx/html
+COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 80
+USER nginx
+
+EXPOSE 8080
 
 CMD ["nginx", "-g", "daemon off;"]

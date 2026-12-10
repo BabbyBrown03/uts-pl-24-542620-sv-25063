@@ -1,6 +1,9 @@
 #!/bin/sh
 set -e
 
+# File .env berisi APP_KEY & kredensial DB: hanya boleh dibaca pemiliknya.
+umask 077
+
 # File .env TIDAK pernah disimpan di dalam image (lihat .dockerignore).
 # Nilai konfigurasi asli berasal dari environment variable yang diset
 # oleh docker-compose. Script ini membentuk .env saat container start.
@@ -37,7 +40,12 @@ EOF
 
 # Pastikan storage & cache bisa ditulis.
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
-chown -R www-data:www-data storage bootstrap/cache
+# chown hanya mungkin (dan hanya perlu) bila container dijalankan sebagai root.
+# Pada image ini container berjalan sebagai www-data, dan kepemilikan folder
+# sudah diperbaiki lewat `COPY --chown` di Dockerfile.
+if [ "$(id -u)" = "0" ]; then
+  chown -R www-data:www-data storage bootstrap/cache
+fi
 chmod -R ug+rwX storage bootstrap/cache
 
 # Tunggu database siap lalu jalankan migration.

@@ -1,0 +1,86 @@
+name: Security Scan (Trivy)
+
+# Berjalan setiap push ke branch mana pun DAN terjadwal mingguan
+# (Senin 02:00 UTC). Bisa juga dijalankan manual dari tab Actions.
+on:
+  push:
+    branches: ['**']
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ==========================================================
+  # 1. Scan isi repository: dependency, secret, misconfiguration
+  # ==========================================================
+  trivy-filesystem:
+    name: trivy-fs (CRITICAL,HIGH)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          # Lubang tanpa patch resmi tidak bisa diperbaiki hari ini.
+          ignore-unfixed: true
+          format: table
+          # Bersifat advisory: temuan dilaporkan, tidak memblokir merge,
+          # sampai baseline temuan (terutama dependency) selesai dibersihkan.
+          exit-code: '0'
+          skip-dirs: '**/node_modules,**/vendor,**/dist'
+
+      - name: Ringkasan
+        if: always()
+        run: |
+          {
+            echo "### Trivy filesystem (CRITICAL, HIGH)"
+            echo "Filter: severity=CRITICAL,HIGH dan ignore-unfixed=true"
+            echo "Detail lengkap ada pada log step di atas."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ==========================================================
+  # 2. Build image lalu scan OS package + library di dalamnya
+  # ==========================================================
+  trivy-images:
+    name: trivy-image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: backend
+            context: ./backend
+            dockerfile: ./backend/Dockerfile.frankenphp
+          - image: frontend
+            context: ./frontend
+            dockerfile: ./frontend/Dockerfile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          docker build -t "local/${{ matrix.image }}:scan" \
+            -f "${{ matrix.dockerfile }}" "${{ matrix.context }}"
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          image-ref: local/${{ matrix.image }}:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: '0'

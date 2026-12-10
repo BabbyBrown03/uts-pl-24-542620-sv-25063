@@ -18,22 +18,25 @@ name: admin-inventaris
 
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.13
     container_name: inv-mysql
     restart: unless-stopped
     environment:
       # Kredensial dibaca dari file .env di root repository (tidak di-commit).
+      # `:?` membuat compose GAGAL bila nilainya kosong: tidak ada password
+      # default seperti "secret"/"rootsecret" yang bisa ditebak.
       MYSQL_DATABASE: ${DB_DATABASE:-inventaris}
       MYSQL_USER: ${DB_USERNAME:-inventaris}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi pada file .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD wajib diisi pada file .env}
     volumes:
       # Named volume => data tetap ada setelah `docker compose down`.
       - dbdata:/var/lib/mysql
-    ports:
-      - "${DB_PORT_HOST:-3307}:3306"
+    # TIDAK ada ports: MySQL hanya diakses backend lewat jaringan internal.
+    # Untuk keperluan debug: docker compose exec mysql mysql -u... -p...
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_ROOT_PASSWORD:-rootsecret}"]
+      # MYSQL_PWD dipakai agar password tidak muncul di daftar proses (ps).
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -uroot"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -61,7 +64,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY:?APP_KEY wajib diisi - salin .env.example menjadi .env lalu isi dari php artisan key:generate --show}
-      APP_URL: ${APP_URL:-http://localhost:8000}
+      APP_URL: ${APP_URL:-http://localhost:8080}
 
       DB_CONNECTION: mysql
       # Backend terhubung ke database melalui NAMA SERVICE Docker Compose.
@@ -73,8 +76,11 @@ services:
 
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
       RUN_SEEDER: ${RUN_SEEDER:-true}
-    ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      # Password admin dibuat dari .env, bukan hardcoded di seeder.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@inventaris.test}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD wajib diisi pada file .env}
+    # TIDAK ada ports: backend hanya dijangkau frontend (proxy /api) di
+    # jaringan internal. Ini menutup API langsung dari host.
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
       interval: 10s
@@ -103,9 +109,11 @@ services:
       backend:
         condition: service_started
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      # SATU-SATUNYA pintu masuk aplikasi: browser -> Nginx (frontend).
+      # Diikat ke 127.0.0.1 agar tidak terbuka ke jaringan LAN/Wi-Fi.
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/health"]
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -134,7 +142,10 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--web.enable-lifecycle'
     ports:
-      - "9090:9090"
+      # Dipertahankan: mahasiswa perlu membuka /targets dan /alerts saat
+      # demonstrasi. Hanya endpoint baca, tanpa kredensial aplikasi.
+      # Diikat ke 127.0.0.1 (hanya laptop sendiri).
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     logging:
       driver: "json-file"
       options:
@@ -164,14 +175,18 @@ services:
     container_name: inv-grafana
     restart: unless-stopped
     environment:
-      # Ganti password default admin agar tidak biarkan admin/admin.
-      - GF_SECURITY_ADMIN_PASSWORD=GantiSaya123!
+      # Password WAJIB dari .env. Tidak ada fallback admin/admin maupun
+      # password yang tertulis di repository.
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD wajib diisi pada file .env}
+      - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana-data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3000:3000"
+      # Dipertahankan: dashboard Grafana adalah bukti visual tugas monitoring.
+      # Diikat ke 127.0.0.1; akses tetap memerlukan login Grafana.
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     logging:
       driver: "json-file"
       options:
@@ -189,8 +204,7 @@ services:
       - /var/run:/var/run:rw
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
-    ports:
-      - "8081:8080"
+    # TIDAK ada ports: cAdvisor hanya di-scrape Prometheus (cadvisor:8080).
     logging:
       driver: "json-file"
       options:
@@ -203,8 +217,7 @@ services:
     image: prom/node-exporter:v1.8.0
     container_name: inv-node-exporter
     restart: unless-stopped
-    ports:
-      - "9100:9100"
+    # TIDAK ada ports: hanya di-scrape Prometheus (node-exporter:9100).
     logging:
       driver: "json-file"
       options:
